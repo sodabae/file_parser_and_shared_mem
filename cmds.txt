@@ -1,0 +1,9 @@
+g++ -std=c++17 -o parser parser.cpp -lrt
+g++ -std=c++17 -o poke_shm poke_shm.cpp -lrt
+
+./parser log.txt
+
+
+
+
+#To see the shared memory
