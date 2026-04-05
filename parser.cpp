@@ -1,6 +1,6 @@
 #include <iostream>
 #include <fstream>
-#include <regex>
+#include <sstream>
 #include <vector>
 #include <cstdint>
 #include <thread>
@@ -100,33 +100,144 @@ private:
 
 bool parse_control_line(const std::string& line, Block& blk)
 {
-    std::regex rgx(R"(loop=(\d+)\s+start=0x([0-9A-Fa-f]+)\s+end=0x([0-9A-Fa-f]+)\s+sp_st=0x([0-9A-Fa-f]+)\s+sp_e=0x([0-9A-Fa-f]+))");
-    std::smatch match;
+    // Quick filter
+    if (line.find("loop=") == std::string::npos)
+        return false;
 
-    if (std::regex_search(line, match, rgx))
+    // -------- loop --------
     {
-        blk.loop  = std::stoul(match[1]);
-        blk.start = std::stoul(match[2], nullptr, 16);
-        blk.end   = std::stoul(match[3], nullptr, 16);
-        blk.sp_st = std::stoul(match[4], nullptr, 16);
-        blk.sp_e  = std::stoul(match[5], nullptr, 16);
-        return true;
+        auto pos = line.find("loop=");
+        if (pos != std::string::npos)
+        {
+            pos += 5; // move past "loop="
+
+            size_t end = pos;
+            while (end < line.size() && isdigit(line[end]))
+                ++end;
+
+            std::string val = line.substr(pos, end - pos);
+            blk.loop = std::stoul(val);
+        }
     }
-    return false;
+
+    // -------- start --------
+    {
+        auto pos = line.find("start=");
+        if (pos != std::string::npos)
+        {
+            pos += 6;
+
+            size_t end = pos;
+            while (end < line.size() &&
+                   (isxdigit(line[end]) || line[end] == 'x' || line[end] == 'X'))
+                ++end;
+
+            std::string val = line.substr(pos, end - pos);
+            blk.start = std::stoul(val, nullptr, 16);
+        }
+    }
+
+    // -------- end --------
+    {
+        auto pos = line.find("end=");
+        if (pos != std::string::npos)
+        {
+            pos += 4;
+
+            size_t end = pos;
+            while (end < line.size() &&
+                   (isxdigit(line[end]) || line[end] == 'x' || line[end] == 'X'))
+                ++end;
+
+            std::string val = line.substr(pos, end - pos);
+            blk.end = std::stoul(val, nullptr, 16);
+        }
+    }
+
+    // -------- sp_st --------
+    {
+        auto pos = line.find("sp_st=");
+        if (pos != std::string::npos)
+        {
+            pos += 6;
+
+            size_t end = pos;
+            while (end < line.size() &&
+                   (isxdigit(line[end]) || line[end] == 'x' || line[end] == 'X'))
+                ++end;
+
+            std::string val = line.substr(pos, end - pos);
+            blk.sp_st = std::stoul(val, nullptr, 16);
+        }
+    }
+
+    // -------- sp_e --------
+    {
+        auto pos = line.find("sp_e=");
+        if (pos != std::string::npos)
+        {
+            pos += 5;
+
+            size_t end = pos;
+            while (end < line.size() &&
+                   (isxdigit(line[end]) || line[end] == 'x' || line[end] == 'X'))
+                ++end;
+
+            std::string val = line.substr(pos, end - pos);
+            blk.sp_e = std::stoul(val, nullptr, 16);
+        }
+    }
+
+    return true;
 }
+
+//-------------------------------------------------------------
 
 bool parse_data_line(const std::string& line, uint32_t& addr, uint32_t& data)
 {
-    std::regex rgx(R"(address=0x([0-9A-Fa-f]+)\s+data=0x([0-9A-Fa-f]+))");
-    std::smatch match;
+    if (line.find("address=") == std::string::npos)
+        return false;
 
-    if (std::regex_search(line, match, rgx))
+    bool found_addr = false;
+    bool found_data = false;
+
+    // -------- address --------
     {
-        addr = std::stoul(match[1], nullptr, 16);
-        data = std::stoul(match[2], nullptr, 16);
-        return true;
+        auto pos = line.find("address=");
+        if (pos != std::string::npos)
+        {
+            pos += 8;
+
+            size_t end = pos;
+            while (end < line.size() &&
+                   (isxdigit(line[end]) || line[end] == 'x' || line[end] == 'X'))
+                ++end;
+
+            std::string val = line.substr(pos, end - pos);
+            addr = std::stoul(val, nullptr, 16);
+            found_addr = true;
+        }
     }
-    return false;
+
+    // -------- data --------
+    {
+        auto pos = line.find("data=");
+        if (pos != std::string::npos)
+        {
+            pos += 5;
+
+            size_t end = pos;
+            while (end < line.size() &&
+                   (isxdigit(line[end]) || line[end] == 'x' || line[end] == 'X'))
+                ++end;
+
+            std::string val = line.substr(pos, end - pos);
+            data = std::stoul(val, nullptr, 16);
+            found_data = true;
+        }
+    }
+
+    return found_addr && found_data;
 }
 
 //=============================================================
