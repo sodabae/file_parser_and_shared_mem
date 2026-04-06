@@ -22,6 +22,8 @@ struct Block
     uint32_t sp_e = 0;
 
     std::vector<std::pair<uint32_t, uint32_t>> addr_data;
+
+    uint32_t log_first_addr = 0x1000U;
 };
 
 //=============================================================
@@ -52,6 +54,7 @@ public:
     ~SharedMemoryWriter()
     {
         munmap(ptr, SHM_SIZE);
+        shm_unlink(SHM_NAME);
         close(fd);
     }
 
@@ -74,7 +77,7 @@ public:
             if (addr < blk.start || addr > blk.end)
                 continue;
 
-            size_t index = 5 + ((addr - blk.start) / 4);
+            size_t index = 5 + ((addr - blk.log_first_addr) / 4);
             shm[index] = data;
         }
 
@@ -195,7 +198,8 @@ bool parse_control_line(const std::string& line, Block& blk)
 
 bool parse_data_line(const std::string& line, uint32_t& addr, uint32_t& data)
 {
-    if (line.find("address=") == std::string::npos)
+    std::string addrStr = "address=";
+    if (line.find(addrStr.c_str()) == std::string::npos)
         return false;
 
     bool found_addr = false;
@@ -203,10 +207,10 @@ bool parse_data_line(const std::string& line, uint32_t& addr, uint32_t& data)
 
     // -------- address --------
     {
-        auto pos = line.find("address=");
+        auto pos = line.find(addrStr.c_str());
         if (pos != std::string::npos)
         {
-            pos += 8;
+            pos += addrStr.size();
 
             size_t end = pos;
             while (end < line.size() &&
@@ -221,10 +225,11 @@ bool parse_data_line(const std::string& line, uint32_t& addr, uint32_t& data)
 
     // -------- data --------
     {
-        auto pos = line.find("data=");
+        std::string_view dataStr = "data=";
+        auto pos = line.find(dataStr);
         if (pos != std::string::npos)
         {
-            pos += 5;
+            pos += dataStr.size();
 
             size_t end = pos;
             while (end < line.size() &&
